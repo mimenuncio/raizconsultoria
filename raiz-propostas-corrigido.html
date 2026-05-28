@@ -1,0 +1,994 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Raiz Consultoria — Gerador de Propostas</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  :root {
+    --verde: #3d7a3a;
+    --verde-escuro: #2a5528;
+    --verde-claro: #e8f3e7;
+    --verde-medio: #5a9e56;
+    --marrom: #7a4d1e;
+    --cinza: #f5f4f0;
+    --cinza-borda: #ddd8cc;
+    --texto: #1a1a18;
+    --texto-muted: #666660;
+    --branco: #ffffff;
+    --fonte-titulo: 'Playfair Display', Georgia, serif;
+    --fonte-corpo: 'DM Sans', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--fonte-corpo); background: var(--cinza); color: var(--texto); min-height: 100vh; }
+
+  .app-header {
+    background: var(--verde-escuro);
+    padding: 0 2rem;
+    display: flex; align-items: center; justify-content: space-between;
+    height: 60px;
+    position: sticky; top: 0; z-index: 100;
+  }
+  .app-header .logo { display: flex; align-items: center; gap: 10px; }
+  .app-header .logo svg { width: 32px; height: 32px; }
+  .app-header .logo span { color: var(--branco); font-family: var(--fonte-titulo); font-size: 1.15rem; letter-spacing: 0.02em; }
+  .app-header .badge { background: rgba(255,255,255,0.15); color: rgba(255,255,255,0.8); font-size: 0.72rem; padding: 3px 10px; border-radius: 20px; letter-spacing: 0.05em; text-transform: uppercase; }
+
+  .app-body { display: grid; grid-template-columns: 260px 1fr; min-height: calc(100vh - 60px); }
+
+  .sidebar {
+    background: var(--branco);
+    border-right: 1px solid var(--cinza-borda);
+    display: flex; flex-direction: column;
+    padding: 1.5rem 0;
+  }
+  .sidebar-section { padding: 0 1.25rem 1.5rem; border-bottom: 1px solid var(--cinza-borda); margin-bottom: 1.5rem; }
+  .sidebar-section:last-child { border-bottom: none; margin-bottom: 0; }
+  .sidebar-label { font-size: 0.68rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--texto-muted); margin-bottom: 0.75rem; }
+  .sidebar-btn {
+    width: 100%; text-align: left; padding: 0.6rem 0.75rem;
+    border-radius: 6px; border: none; background: none;
+    font-family: var(--fonte-corpo); font-size: 0.88rem; color: var(--texto);
+    cursor: pointer; display: flex; align-items: center; gap: 8px;
+    transition: background 0.15s;
+  }
+  .sidebar-btn:hover { background: var(--verde-claro); color: var(--verde-escuro); }
+  .sidebar-btn.primary {
+    background: var(--verde); color: white; font-weight: 500;
+    margin-bottom: 0.5rem;
+  }
+  .sidebar-btn.primary:hover { background: var(--verde-escuro); }
+  .saved-list { display: flex; flex-direction: column; gap: 4px; max-height: 280px; overflow-y: auto; }
+  .saved-item {
+    padding: 0.55rem 0.75rem; border-radius: 6px; cursor: pointer;
+    font-size: 0.83rem; border: 1px solid transparent;
+    transition: all 0.15s; display: flex; align-items: center; justify-content: space-between;
+  }
+  .saved-item:hover { background: var(--verde-claro); border-color: var(--cinza-borda); }
+  .saved-item .item-meta { font-size: 0.72rem; color: var(--texto-muted); }
+  .saved-item .del-btn { opacity: 0; background: none; border: none; cursor: pointer; color: #c0392b; font-size: 1rem; padding: 0 4px; transition: opacity 0.15s; }
+  .saved-item:hover .del-btn { opacity: 1; }
+  .empty-msg { font-size: 0.8rem; color: var(--texto-muted); font-style: italic; padding: 0.5rem 0.75rem; }
+
+  .editor { padding: 2rem; overflow-y: auto; }
+  .editor-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2rem; }
+  .editor-title { font-family: var(--fonte-titulo); font-size: 1.5rem; color: var(--verde-escuro); }
+  .action-row { display: flex; gap: 0.5rem; }
+  .btn {
+    padding: 0.5rem 1.1rem; border-radius: 6px; font-family: var(--fonte-corpo);
+    font-size: 0.85rem; font-weight: 500; cursor: pointer; border: 1.5px solid;
+    transition: all 0.15s; display: flex; align-items: center; gap: 6px;
+  }
+  .btn-outline { background: white; color: var(--verde-escuro); border-color: var(--verde); }
+  .btn-outline:hover { background: var(--verde-claro); }
+  .btn-solid { background: var(--verde); color: white; border-color: var(--verde); }
+  .btn-solid:hover { background: var(--verde-escuro); border-color: var(--verde-escuro); }
+  .btn-pdf { background: var(--marrom); color: white; border-color: var(--marrom); }
+  .btn-pdf:hover { background: #5c3714; border-color: #5c3714; }
+
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
+  .form-grid.cols3 { grid-template-columns: 1fr 1fr 1fr; }
+  .form-group { display: flex; flex-direction: column; gap: 5px; }
+  .form-group.full { grid-column: 1 / -1; }
+  label { font-size: 0.78rem; font-weight: 500; color: var(--texto-muted); letter-spacing: 0.02em; text-transform: uppercase; }
+  input, textarea, select {
+    padding: 0.55rem 0.75rem; border: 1px solid var(--cinza-borda);
+    border-radius: 6px; font-family: var(--fonte-corpo); font-size: 0.9rem;
+    background: white; color: var(--texto); transition: border-color 0.15s;
+    outline: none;
+  }
+  input:focus, textarea:focus, select:focus { border-color: var(--verde); box-shadow: 0 0 0 3px rgba(61,122,58,0.1); }
+  textarea { resize: vertical; min-height: 80px; }
+
+  .card {
+    background: white; border: 1px solid var(--cinza-borda);
+    border-radius: 10px; padding: 1.5rem; margin-bottom: 1.25rem;
+  }
+  .card-header { display: flex; align-items: center; gap: 10px; margin-bottom: 1.25rem; }
+  .card-header .num { width: 24px; height: 24px; background: var(--verde); color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 600; flex-shrink: 0; }
+  .card-header h3 { font-family: var(--fonte-titulo); font-size: 1rem; color: var(--verde-escuro); }
+
+  .item-row { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .remove-btn { background: none; border: 1px solid #e0d8d0; border-radius: 5px; width: 32px; height: 32px; cursor: pointer; color: #999; font-size: 1.1rem; display: flex; align-items: center; justify-content: center; transition: all 0.15s; }
+  .remove-btn:hover { background: #fff0ee; border-color: #e0a090; color: #c0392b; }
+  .add-item-btn { background: var(--verde-claro); border: 1.5px dashed var(--verde-medio); color: var(--verde-escuro); border-radius: 6px; padding: 0.5rem 1rem; font-size: 0.85rem; font-weight: 500; cursor: pointer; width: 100%; margin-top: 4px; transition: background 0.15s; }
+  .add-item-btn:hover { background: #d4ebcf; }
+
+  .total-box { background: var(--verde-claro); border: 1px solid #b8d9b2; border-radius: 8px; padding: 1rem 1.25rem; display: flex; align-items: center; justify-content: space-between; margin-top: 1rem; }
+  .total-box .label { font-size: 0.85rem; font-weight: 500; color: var(--verde-escuro); }
+  .total-box .valor { font-family: var(--fonte-titulo); font-size: 1.5rem; color: var(--verde-escuro); font-weight: 600; }
+
+  .parcela-row { display: grid; grid-template-columns: 32px 1fr auto; gap: 8px; align-items: center; margin-bottom: 6px; font-size: 0.88rem; }
+  .parcela-num { width: 24px; height: 24px; background: var(--verde-claro); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.72rem; font-weight: 600; color: var(--verde-escuro); }
+  .num-parcelas-row { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap; }
+  .num-parcelas-row label { margin: 0; font-size: 0.85rem; }
+  .num-parcelas-row input[type="number"] { width: 70px; }
+
+  .modal-overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,0.55); z-index: 200;
+    align-items: center; justify-content: center;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal-box {
+    background: white; border-radius: 12px; width: 860px; max-width: 95vw;
+    max-height: 92vh; display: flex; flex-direction: column;
+    overflow: hidden;
+  }
+  .modal-header { padding: 1rem 1.5rem; border-bottom: 1px solid var(--cinza-borda); display: flex; align-items: center; justify-content: space-between; }
+  .modal-header h2 { font-family: var(--fonte-titulo); font-size: 1.1rem; color: var(--verde-escuro); }
+  .modal-header .close-btn { background: none; border: none; cursor: pointer; font-size: 1.4rem; color: var(--texto-muted); padding: 0 4px; }
+  .modal-body { flex: 1; overflow-y: auto; padding: 1rem; background: #e8e4dc; }
+  .modal-footer { padding: 1rem 1.5rem; border-top: 1px solid var(--cinza-borda); display: flex; justify-content: flex-end; gap: 0.5rem; }
+
+  /* PROPOSTA IMPRESSA */
+  #proposta-render {
+    display: none;
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 210mm;
+    background: white;
+    pointer-events: none;
+    z-index: 99999;
+  }
+  #proposta-render.exportando {
+    display: block;
+    position: absolute;
+  }
+
+  .pr-doc {
+    background: white;
+    width: 210mm;
+    min-height: 296.8mm;
+    margin: 0 auto;
+    font-family: 'DM Sans', 'Helvetica Neue', Arial, sans-serif;
+    color: #1a1a18;
+    font-size: 9.5pt;
+    line-height: 1.6;
+    box-sizing: border-box;
+    overflow: visible;
+  }
+  .pr-cabecalho {
+    background: #2a5528;
+    padding: 22px 32px 18px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .pr-cabecalho .pr-logo-area { display: flex; align-items: center; gap: 12px; }
+  .pr-cabecalho .pr-logo-txt { color: white; font-size: 18pt; font-family: 'Playfair Display', Georgia, serif; }
+  .pr-cabecalho .pr-logo-sub { color: rgba(255,255,255,0.65); font-size: 7.5pt; letter-spacing: 0.12em; text-transform: uppercase; }
+  .pr-cabecalho .pr-num { text-align: right; color: rgba(255,255,255,0.7); font-size: 8pt; }
+  .pr-cabecalho .pr-num strong { display: block; color: white; font-size: 13pt; letter-spacing: 0.04em; }
+  .pr-faixa { background: #5a9e56; height: 5px; }
+  .pr-body { padding: 28px 32px; }
+  .pr-data { font-size: 8.5pt; color: #666; text-align: right; margin-bottom: 24px; }
+  .pr-destino { margin-bottom: 20px; }
+  .pr-destino strong { display: block; font-size: 10pt; font-weight: 600; }
+  .pr-destino p { font-size: 8.5pt; color: #555; margin: 1px 0; }
+  .pr-ref-box { background: #f3f8f2; border-left: 3px solid #3d7a3a; padding: 10px 14px; border-radius: 0 6px 6px 0; margin-bottom: 24px; font-size: 8.5pt; }
+  .pr-ref-box strong { font-size: 8pt; letter-spacing: 0.04em; text-transform: uppercase; color: #3d7a3a; display: block; margin-bottom: 3px; }
+  .pr-intro { font-size: 9pt; margin-bottom: 14px; line-height: 1.7; color: #333; }
+  .pr-section-title { font-size: 9pt; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: #2a5528; border-bottom: 1px solid #c8dfc6; padding-bottom: 5px; margin: 20px 0 10px; }
+  .pr-desc { font-size: 9pt; color: #333; margin-bottom: 10px; line-height: 1.7; }
+  .pr-incluso { list-style: none; padding: 0; margin-bottom: 10px; }
+  .pr-incluso li { font-size: 8.5pt; color: #333; margin-bottom: 4px; padding-left: 14px; position: relative; }
+  .pr-incluso li::before { content: '›'; position: absolute; left: 0; color: #3d7a3a; font-weight: 600; }
+  .pr-table { width: 100%; border-collapse: collapse; margin: 12px 0; }
+  .pr-table th { background: #2a5528; color: white; padding: 7px 10px; text-align: left; font-size: 8.5pt; font-weight: 500; }
+  .pr-table td { padding: 7px 10px; border-bottom: 1px solid #e8e0d8; font-size: 8.5pt; }
+  .pr-table tr:last-child td { border-bottom: none; }
+  .pr-table .td-total { font-weight: 600; font-size: 9.5pt; color: #2a5528; }
+  .pr-table .tr-total td { background: #f3f8f2; font-weight: 600; }
+  .pr-pagamento-title { font-size: 8.5pt; font-weight: 600; color: #333; margin: 14px 0 8px; }
+  .pr-parcela-row { display: flex; align-items: center; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid #f0ece4; font-size: 8.5pt; }
+  .pr-parcela-row:last-child { border-bottom: none; }
+  .pr-parcela-num { width: 20px; height: 20px; background: #e8f3e7; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 7pt; font-weight: 600; color: #2a5528; flex-shrink: 0; }
+  .pr-obs { background: #fffcf5; border: 1px solid #e8dfc0; border-radius: 6px; padding: 10px 14px; margin: 18px 0; font-size: 8.5pt; }
+  .pr-obs strong { font-size: 7.5pt; letter-spacing: 0.04em; text-transform: uppercase; color: #7a4d1e; display: block; margin-bottom: 4px; }
+  .pr-obs li { margin-bottom: 3px; padding-left: 12px; position: relative; color: #444; list-style: none; }
+  .pr-obs li::before { content: '•'; position: absolute; left: 0; color: #7a4d1e; }
+  .pr-rodape {
+    background: #2a5528; color: rgba(255,255,255,0.75);
+    padding: 12px 32px; display: flex; justify-content: space-between;
+    align-items: center; font-size: 7pt; flex-wrap: wrap; gap: 4px;
+    margin-top: 24px;
+  }
+  .pr-faixa-bottom { background: #7a4d1e; height: 4px; }
+
+  .pdf-export {
+    width: 210mm;
+    background: white;
+  }
+  .pdf-export .pdf-page {
+    width: 210mm;
+    height: 297mm;
+    position: relative;
+    background: white;
+    overflow: hidden;
+    margin: 0;
+    page-break-after: always;
+  }
+  .pdf-export .pdf-page:last-child { page-break-after: auto; }
+  .pdf-export .pdf-page-body {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    padding: 28px 32px 72px;
+    overflow: hidden;
+  }
+  .pdf-export .pdf-page.first-page .pdf-page-body {
+    top: 89px;
+  }
+  .pdf-export .pdf-page:not(.first-page) .pdf-page-body {
+    padding-top: 30px;
+  }
+  .pdf-export .pr-rodape {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 4px;
+    margin: 0;
+  }
+  .pdf-export .pr-faixa-bottom {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+  }
+
+  .pr-section-title,
+  .pr-ref-box,
+  .pr-obs,
+  .pr-parcela-row,
+  .pr-table tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .pr-table td,
+  .pr-table th,
+  .pr-desc,
+  .pr-intro {
+    overflow-wrap: anywhere;
+  }
+
+  /* Preview card */
+  .preview-card {
+    background: white;
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.18);
+    width: 210mm;
+    margin: 0 auto;
+  }
+</style>
+</head>
+<body>
+
+<header class="app-header">
+  <div class="logo">
+    <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="20" cy="20" r="19" stroke="rgba(255,255,255,0.3)" stroke-width="1"/>
+      <path d="M20 32 C20 32 12 26 12 18 C12 13.6 15.6 10 20 10 C24.4 10 28 13.6 28 18 C28 26 20 32 20 32Z" fill="rgba(255,255,255,0.15)" stroke="rgba(255,255,255,0.5)" stroke-width="1"/>
+      <path d="M20 10 L20 32" stroke="rgba(255,255,255,0.4)" stroke-width="1"/>
+      <path d="M20 16 C20 16 16 19 16 23" stroke="rgba(255,255,255,0.6)" stroke-width="1.5" stroke-linecap="round"/>
+      <path d="M20 16 C20 16 24 19 24 23" stroke="rgba(255,255,255,0.6)" stroke-width="1.5" stroke-linecap="round"/>
+    </svg>
+    <span>Raiz Consultoria</span>
+  </div>
+  <span class="badge">Gerador de Propostas</span>
+</header>
+
+<div class="app-body">
+  <aside class="sidebar">
+    <div class="sidebar-section">
+      <button class="sidebar-btn primary" onclick="novaProposta()">＋ Nova proposta</button>
+      <button class="sidebar-btn" onclick="abrirPreview()">👁 Visualizar proposta</button>
+      <button class="sidebar-btn" onclick="salvarProposta()">💾 Salvar proposta</button>
+      <button class="sidebar-btn" onclick="exportarPDF()" style="color: #7a4d1e;">📄 Exportar PDF</button>
+    </div>
+    <div class="sidebar-section" style="flex:1;">
+      <div class="sidebar-label">Propostas salvas</div>
+      <div class="saved-list" id="saved-list">
+        <span class="empty-msg">Nenhuma proposta salva ainda.</span>
+      </div>
+    </div>
+  </aside>
+
+  <main class="editor">
+    <div class="editor-top">
+      <div class="editor-title">Nova Proposta</div>
+      <div class="action-row">
+        <button class="btn btn-outline" onclick="abrirPreview()">👁 Preview</button>
+        <button class="btn btn-solid" onclick="salvarProposta()">💾 Salvar</button>
+        <button class="btn btn-pdf" onclick="exportarPDF()">📄 PDF</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><div class="num">1</div><h3>Identificação da Proposta</h3></div>
+      <div class="form-grid cols3">
+        <div class="form-group">
+          <label>Número da Proposta</label>
+          <input type="text" id="prc-num" value="PRC 2621">
+        </div>
+        <div class="form-group">
+          <label>Data</label>
+          <input type="date" id="prc-data">
+        </div>
+        <div class="form-group">
+          <label>Revisão</label>
+          <input type="text" id="prc-rev" placeholder="Ex: 01">
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><div class="num">2</div><h3>Destinatário</h3></div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Empresa</label>
+          <input type="text" id="dest-empresa" value="ORTOP INSTRUMENTAL CIRÚRGICO LTDA">
+        </div>
+        <div class="form-group">
+          <label>CNPJ</label>
+          <input type="text" id="dest-cnpj" value="02.510.577/0001-79">
+        </div>
+        <div class="form-group">
+          <label>Município / Estado</label>
+          <input type="text" id="dest-cidade" value="Contagem/MG">
+        </div>
+        <div class="form-group">
+          <label>A/C (Contato)</label>
+          <input type="text" id="dest-contato" value="Edilene">
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><div class="num">3</div><h3>Assunto e Descrição dos Serviços</h3></div>
+      <div class="form-grid">
+        <div class="form-group full">
+          <label>Assunto / Referência da Proposta</label>
+          <input type="text" id="assunto" value="Consultoria e assessoria ambiental para elaboração dos Relatórios do PRECEND Parte A e Parte B – COPASA">
+        </div>
+        <div class="form-group full">
+          <label>Título do item de serviço (seção 1.1)</label>
+          <input type="text" id="titulo-servico" value="Elaboração dos Relatórios do Programa de Recebimento e Controle de Efluentes Não Domésticos – PRECEND Parte A e Parte B – COPASA">
+        </div>
+        <div class="form-group full">
+          <label>Descrição técnica do serviço</label>
+          <textarea id="desc-servico" rows="5">O PRECEND foi implantado pela concessionária COPASA, de forma a regularizar os estabelecimentos perante o órgão ambiental, no que diz respeito aos efluentes líquidos, assegurando a integridade das tubulações que recebem todo despejo dos efluentes.
+
+PRECEND – PARTE A: É elaborado um diagnóstico ambiental do empreendimento, caracterizando todo o processo produtivo, pontos de geração de efluentes, cadastro da rede interna do esgotamento, proposição do plano de amostragem e dos pontos de coleta.
+
+PRECEND – PARTE B: Executa-se o plano de amostragem, e se necessário a elaboração da concepção do projeto de adaptação dos efluentes antes do lançamento na rede pública.</textarea>
+        </div>
+        <div class="form-group full">
+          <label>Serviços inclusos na proposta (um por linha)</label>
+          <textarea id="servicos-incluso" rows="6">02 visitas técnicas in loco ao empreendimento para esclarecimentos e registros fotográficos
+Impostos, deslocamento e horas técnicas
+Profissional técnico habilitado para condução do processo, desde a abertura até o acompanhamento da tramitação junto à COPASA
+Análise das atividades desenvolvidas no empreendimento, com foco na geração de efluentes não domésticos
+Levantamento de informações técnicas e documentais necessárias à elaboração do projeto
+Elaboração do Projeto – Parte A: caracterização do estabelecimento, processos, cadastros das redes e definição do plano de amostragem
+Elaboração do Projeto – Parte B: execução do plano de amostragem, projeto de adequação (quando aplicável) e plano de automonitoramento
+Identificação e cadastramento das instalações e redes na planta de situação do empreendimento (caminhamento hidráulico dos efluentes)</textarea>
+        </div>
+        <div class="form-group full">
+          <label>Serviços NÃO inclusos na proposta (um por linha)</label>
+          <textarea id="nao-incluso" rows="5">Elaboração de Projetos de qualquer natureza (layout/croqui)
+Elaboração de Projeto para Abrigo de Resíduos Sólidos
+Renovação de Licenças de qualquer natureza
+AVCB (Auto de Vistoria do Corpo de Bombeiros)
+Elaboração de defesas e recursos de qualquer natureza
+Laudo de Ruídos / Poluentes Atmosféricos
+Cumprimento das obrigações impostas após aprovação do Contrato COPASA/PRECEND</textarea>
+        </div>
+        <div class="form-group full">
+          <label>Responsabilidades da Contratante (um por linha)</label>
+          <textarea id="resp-contratante" rows="5">Fornecer as informações necessárias para elaboração dos serviços descritos
+Disponibilizar pessoa responsável para realização de visitas no local, quando necessário
+Fornecer procuração para que a Raiz possa representar a empresa, caso seja necessário
+Acesso ao GOV.BR do responsável legal pelo empreendimento, caso necessário
+Pagamento de taxas e serviços exigidos pelos órgãos responsáveis
+Croqui / Layout do empreendimento com cotas e legendas compatíveis com a leitura do documento
+Fornecimento de planta baixa do local em formato dwg, caso necessário
+Cópia do Contrato Social e/ou última alteração, caso necessário
+Adaptações físicas no local, caso necessário, são de responsabilidade do Contratante</textarea>
+        </div>
+        <div class="form-group full">
+          <label>Prazo de execução</label>
+          <input type="text" id="prazo" value="60 (sessenta) dias para protocolar o processo junto ao órgão responsável (o prazo pode ser alterado em função do envio das informações por parte do Contratante)">
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><div class="num">4</div><h3>Itens e Valores</h3></div>
+      <div style="display:grid;grid-template-columns:1fr 120px 32px;gap:8px;margin-bottom:6px;padding:0 4px;">
+        <span style="font-size:0.75rem;font-weight:500;color:var(--texto-muted);text-transform:uppercase;letter-spacing:.04em">Descrição do item</span>
+        <span style="font-size:0.75rem;font-weight:500;color:var(--texto-muted);text-transform:uppercase;letter-spacing:.04em;text-align:center">Valor (R$)</span>
+        <span></span>
+      </div>
+      <div id="itens-container"></div>
+      <button class="add-item-btn" onclick="addItem()">＋ Adicionar item</button>
+      <div class="total-box">
+        <span class="label">Total da proposta</span>
+        <span class="valor" id="total-display">R$ 0,00</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><div class="num">5</div><h3>Forma de Pagamento</h3></div>
+      <div class="num-parcelas-row">
+        <label>Número de parcelas:</label>
+        <input type="number" id="num-parcelas" min="1" max="24" value="5" oninput="gerarParcelas()">
+        <label>Vencimento 1ª parcela:</label>
+        <input type="date" id="data-primeira" style="width:160px" oninput="gerarParcelas()">
+      </div>
+      <div id="parcelas-container"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><div class="num">6</div><h3>Observações</h3></div>
+      <div class="form-group">
+        <label>Observações (uma por linha)</label>
+        <textarea id="obs" rows="4">Esta proposta tem validade de 07 (sete) dias úteis a partir do recebimento
+Após aceitação, qualquer alteração no escopo implicará em revisão de prazos e valores
+Após a visita, caso necessário, a proposta poderá ser revisada</textarea>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- MODAL PREVIEW -->
+<div class="modal-overlay" id="modal-preview">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h2>Preview da Proposta</h2>
+      <button class="close-btn" onclick="fecharModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="preview-content"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="fecharModal()">Fechar</button>
+      <button class="btn btn-pdf" onclick="exportarPDF()">📄 Exportar PDF</button>
+    </div>
+  </div>
+</div>
+
+<!-- Container oculto para PDF -->
+<div id="proposta-render"></div>
+
+<script>
+let itens = [];
+let parcelas = [];
+
+function getValor(id) { return document.getElementById(id)?.value || ''; }
+function setValor(id, v) { if(document.getElementById(id)) document.getElementById(id).value = v; }
+
+window.addEventListener('DOMContentLoaded', () => {
+  const hoje = new Date();
+  setValor('prc-data', hoje.toISOString().split('T')[0]);
+  const sete = new Date(hoje); sete.setDate(sete.getDate()+7);
+  setValor('data-primeira', sete.toISOString().split('T')[0]);
+  addItem('Elaboração dos Relatórios do PRECEND Parte A e Parte B – COPASA', 4800);
+  renderSavedList();
+});
+
+function addItem(desc='', val=0) {
+  itens.push({ id: Date.now()+Math.random(), desc, val });
+  renderItens();
+}
+function removeItem(id) {
+  itens = itens.filter(i => i.id !== id);
+  renderItens();
+}
+function renderItens() {
+  const c = document.getElementById('itens-container');
+  c.innerHTML = '';
+  itens.forEach((item, idx) => {
+    const row = document.createElement('div');
+    row.className = 'item-row';
+    row.innerHTML = `
+      <input type="text" value="${esc(item.desc)}" placeholder="Descrição do serviço" oninput="itens[${idx}].desc=this.value">
+      <input type="number" value="${item.val}" min="0" step="0.01" style="width:120px" placeholder="0,00" oninput="itens[${idx}].val=parseFloat(this.value)||0;calcTotal();gerarParcelas();">
+      <button class="remove-btn" onclick="removeItem(${item.id})">×</button>
+    `;
+    c.appendChild(row);
+  });
+  calcTotal();
+  gerarParcelas();
+}
+function calcTotal() {
+  const total = itens.reduce((s,i)=>s+(parseFloat(i.val)||0),0);
+  document.getElementById('total-display').textContent = formatBRL(total);
+  return total;
+}
+function getTotal() { return itens.reduce((s,i)=>s+(parseFloat(i.val)||0),0); }
+
+function gerarParcelas() {
+  const n = parseInt(getValor('num-parcelas')) || 1;
+  const total = getTotal();
+  const vlr = total / n;
+  const dataBase = getValor('data-primeira');
+  parcelas = [];
+  for(let i=0;i<n;i++){
+    let d = '';
+    if(dataBase){
+      const dt = new Date(dataBase+'T12:00:00');
+      dt.setDate(dt.getDate()+i*30);
+      d = dt.toLocaleDateString('pt-BR');
+    }
+    parcelas.push({num:i+1, valor:vlr, data:d});
+  }
+  renderParcelas();
+}
+function renderParcelas() {
+  const c = document.getElementById('parcelas-container');
+  c.innerHTML = '';
+  parcelas.forEach(p => {
+    const row = document.createElement('div');
+    row.className = 'parcela-row';
+    row.innerHTML = `
+      <div class="parcela-num">${p.num}</div>
+      <span>${ordinal(p.num)} parcela${p.data?' – vencimento em '+p.data:''}</span>
+      <span style="font-weight:500;color:var(--verde-escuro)">${formatBRL(p.valor)}</span>
+    `;
+    c.appendChild(row);
+  });
+}
+
+function coletarDados() {
+  return {
+    num: getValor('prc-num'), dataISO: getValor('prc-data'), rev: getValor('prc-rev'),
+    data: getValor('prc-data') ? new Date(getValor('prc-data')+'T12:00:00').toLocaleDateString('pt-BR') : '',
+    empresa: getValor('dest-empresa'), cnpj: getValor('dest-cnpj'),
+    cidade: getValor('dest-cidade'), contato: getValor('dest-contato'),
+    assunto: getValor('assunto'), tituloServico: getValor('titulo-servico'),
+    descServico: getValor('desc-servico'),
+    servicosIncluso: getValor('servicos-incluso'), naoIncluso: getValor('nao-incluso'),
+    respContratante: getValor('resp-contratante'), prazo: getValor('prazo'),
+    numParcelas: getValor('num-parcelas'), dataPrimeira: getValor('data-primeira'),
+    obs: getValor('obs'), itens: JSON.parse(JSON.stringify(itens)),
+    parcelas: JSON.parse(JSON.stringify(parcelas))
+  };
+}
+
+function buildPropostaHTML(d) {
+  const total = d.itens.reduce((s,i)=>s+(parseFloat(i.val)||0),0);
+  const linhasIncluso   = (d.servicosIncluso||'').split('\n').filter(l=>l.trim());
+  const linhasNaoIncluso= (d.naoIncluso||'').split('\n').filter(l=>l.trim());
+  const linhasResp      = (d.respContratante||'').split('\n').filter(l=>l.trim());
+  const linhasObs       = (d.obs||'').split('\n').filter(l=>l.trim());
+
+  return `<div class="pr-doc">
+    <div class="pr-cabecalho">
+      <div class="pr-logo-area">
+        <svg width="44" height="44" viewBox="0 0 40 40" fill="none">
+          <circle cx="20" cy="20" r="19" stroke="rgba(255,255,255,0.3)" stroke-width="1"/>
+          <path d="M20 33C20 33 11 26 11 18C11 13 15 9 20 9C25 9 29 13 29 18C29 26 20 33 20 33Z" fill="rgba(255,255,255,0.12)" stroke="rgba(255,255,255,0.5)" stroke-width="1"/>
+          <path d="M20 9L20 33" stroke="rgba(255,255,255,0.35)" stroke-width="1"/>
+          <path d="M20 15C20 15 15 19 15 24" stroke="rgba(255,255,255,0.7)" stroke-width="1.5" stroke-linecap="round"/>
+          <path d="M20 15C20 15 25 19 25 24" stroke="rgba(255,255,255,0.7)" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+        <div>
+          <div class="pr-logo-txt">Raiz Consultoria</div>
+          <div class="pr-logo-sub">Consultoria Especializada em Meio Ambiente</div>
+        </div>
+      </div>
+      <div class="pr-num"><strong>${esc(d.num||'PRC —')}</strong><div>${d.data||''}</div></div>
+    </div>
+    <div class="pr-faixa"></div>
+
+    <div class="pr-body">
+      <div class="pr-data">Belo Horizonte, ${d.data||'—'}.</div>
+
+      <div class="pr-destino">
+        <strong>A</strong>
+        <strong>${esc(d.empresa||'—')}</strong>
+        ${d.cidade?`<p>${esc(d.cidade)}</p>`:''}
+        ${d.cnpj?`<p>CNPJ: ${esc(d.cnpj)}</p>`:''}
+        ${d.contato?`<p>A/C: <strong>${esc(d.contato)}</strong></p>`:''}
+      </div>
+
+      <div class="pr-ref-box">
+        <strong>Referência</strong>
+        ${esc(d.assunto||'—')}${d.rev?` (Revisão ${esc(d.rev)})`:''}
+      </div>
+
+      <p class="pr-intro">Apresentamos proposta comercial para a prestação dos serviços de <strong>${esc(d.assunto||'—')}</strong> para o empreendimento <strong>${esc(d.empresa||'—')}</strong>, no município de ${esc(d.cidade||'—')}, desde já agradecemos a atenção.</p>
+      <p class="pr-intro">A <strong>Raiz Consultoria Ltda</strong> é uma empresa especializada em consultoria ambiental comprometida em fornecer soluções personalizadas e inovadoras para as necessidades específicas da <strong>${esc(d.empresa||'Contratante')}</strong>. Nossa equipe possui experiência em projetos ambientais bem-sucedidos em diversos segmentos.</p>
+      <p class="pr-intro">Visando sempre proporcionar aos clientes a qualidade e satisfação dos serviços prestados, com as melhores soluções técnicas, acompanhando e orientando o processo do início ao fim.</p>
+
+      <div class="pr-section-title">1. Descrição dos Serviços</div>
+      ${d.tituloServico?`<p style="font-size:9pt;font-weight:600;color:#1a1a18;margin-bottom:6px">1.1 ${esc(d.tituloServico)}</p>`:''}
+      ${d.descServico?`<p class="pr-desc">${esc(d.descServico).replace(/\n/g,'<br>')}</p>`:''}
+
+      ${linhasIncluso.length?`
+        <p style="font-size:8.5pt;font-weight:600;color:#333;margin:10px 0 5px">Faz parte da proposta:</p>
+        <ul class="pr-incluso">${linhasIncluso.map(l=>`<li>${esc(l)}</li>`).join('')}</ul>`:''}
+
+      ${linhasNaoIncluso.length?`
+        <p style="font-size:8.5pt;font-weight:600;color:#333;margin:10px 0 5px">Não faz parte da proposta:</p>
+        <ul class="pr-incluso" style="opacity:0.75">${linhasNaoIncluso.map(l=>`<li>${esc(l)}</li>`).join('')}</ul>
+        <p style="font-size:8pt;color:#666;font-style:italic;margin-top:4px">Caso se faça necessário, não constam na presente proposta, mas podem ser fornecidos se solicitados pela Contratante.</p>`:''}
+
+      ${linhasResp.length?`
+        <div class="pr-section-title">2. Responsabilidades da Contratante</div>
+        <ul class="pr-incluso">${linhasResp.map(l=>`<li>${esc(l)}</li>`).join('')}</ul>`:''}
+
+      <div class="pr-section-title">3. Responsabilidades da Contratada</div>
+      <ul class="pr-incluso">
+        <li>Prestar os serviços descritos no escopo com zelo, qualidade e diligência técnica</li>
+        <li>Fornecer o profissional habilitado para a responsabilidade técnica do projeto</li>
+        <li>Cumprir os prazos acordados, desde que não haja atrasos por parte da Contratante ou do órgão ambiental</li>
+        <li>Manter a Contratante informada sobre o andamento do processo</li>
+        <li>Manter sigilo sobre todas as informações confidenciais fornecidas pela Contratante</li>
+      </ul>
+
+      ${d.prazo?`
+        <div class="pr-section-title">4. Prazo de Execução</div>
+        <p class="pr-desc">${esc(d.prazo)}</p>
+        <p style="font-size:8.5pt;color:#555;font-style:italic;background:#fffcf5;border:1px solid #e8dfc0;border-radius:6px;padding:8px 12px;">O prazo para análise e devida aprovação dos serviços descritos acima se dá conforme demanda do setor de análise do órgão responsável.</p>`:''}
+
+      <div class="pr-section-title">5. Valor do Investimento</div>
+      <table class="pr-table">
+        <thead><tr><th style="width:36px">Item</th><th>Descrição</th><th style="width:110px;text-align:right">Valor</th></tr></thead>
+        <tbody>
+          ${d.itens.map((it,i)=>`<tr><td style="color:#888">${i+1}.1</td><td>${esc(it.desc||'—')}</td><td style="text-align:right">${formatBRL(parseFloat(it.val)||0)}</td></tr>`).join('')}
+          <tr class="tr-total"><td colspan="2" class="td-total">TOTAL</td><td class="td-total" style="text-align:right">${formatBRL(total)}</td></tr>
+        </tbody>
+      </table>
+
+      <div class="pr-section-title">6. Forma de Pagamento</div>
+      ${d.parcelas.length>0?`
+        <p class="pr-pagamento-title">O valor proposto deverá ser pago em ${d.parcelas.length} (${numExtenso(d.parcelas.length)}) parcela${d.parcelas.length>1?'s iguais':''} de ${formatBRL(total/d.parcelas.length)}.</p>
+        ${d.parcelas.map(p=>`
+          <div class="pr-parcela-row">
+            <div class="pr-parcela-num">${p.num}</div>
+            <span>${ordinal(p.num)} parcela${p.data?' – vencimento em '+p.data:''}</span>
+            <span style="font-weight:500;color:#2a5528">${formatBRL(p.valor)}</span>
+          </div>`).join('')}
+        <p style="font-size:8pt;color:#666;margin-top:10px;font-style:italic">O pagamento deverá ser realizado via boleto bancário ou PIX para os dados informados após o aceite. A Nota Fiscal de Serviço (NFS-e) será emitida conforme os pagamentos efetuados.</p>`:''}
+
+      ${linhasObs.length?`
+        <div class="pr-obs">
+          <strong>Observações</strong>
+          <ul style="margin:0;padding:0">${linhasObs.map(l=>`<li>${esc(l)}</li>`).join('')}</ul>
+        </div>`:''}
+
+      <div style="margin-top:24px;background:#f3f8f2;border:1px solid #c8dfc6;border-radius:8px;padding:14px 18px;">
+        <div style="font-size:8pt;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:#2a5528;margin-bottom:6px">Autorização do Serviço</div>
+        <p style="font-size:8.5pt;color:#444;margin-bottom:16px">O serviço poderá ser autorizado através da assinatura original ou eletrônica do cliente nesta proposta, digitalizando-a e retornando-a por e-mail, significando este expediente o CONTRATO entre as partes para todos os fins e DEVERES E DIREITOS, sendo eleito o Fórum da Comarca de Belo Horizonte/MG para quaisquer eventualidades jurídicas.</p>
+        <p style="font-size:8.5pt;color:#444;margin-bottom:20px">Autorizamos o serviço proposto em ______ de ________________________ de 2026.</p>
+        <div style="display:flex;gap:48px;margin-top:8px">
+          <div><div style="border-top:1px solid #555;width:220px;margin-bottom:4px"></div><div style="font-size:7.5pt;color:#666">Assinatura do Responsável ou Representante Legal</div></div>
+        </div>
+      </div>
+
+      <p style="text-align:center;font-size:8pt;color:#999;margin-top:20px;font-style:italic">Na certeza de lhes oferecer o serviço com competência e responsabilidade técnica, colocamo-nos à disposição.</p>
+      <p style="text-align:left;font-size:8.5pt;color:#333;margin-top:8px"><strong>Raiz Consultoria Ltda</strong><br>Fone: (31) 99417-3095 ou (31) 3245-7999<br><em>Consultoria Especializada em Meio Ambiente</em></p>
+    </div>
+
+    <div class="pr-rodape">
+      <span>raizconsultoria.eco.br</span>
+      <span>contatos@raizconsultoria.eco.br</span>
+      <span>(31) 3245-7999 | (31) 99260-7795</span>
+      <span>Rua dos Guajajaras, 910 Sala 517 — BH/MG CEP: 30.180-100</span>
+    </div>
+    <div class="pr-faixa-bottom"></div>
+  </div>`;
+}
+
+function abrirPreview() {
+  const d = coletarDados();
+  document.getElementById('preview-content').innerHTML = buildPropostaHTML(d);
+  document.getElementById('modal-preview').classList.add('open');
+}
+function fecharModal() {
+  document.getElementById('modal-preview').classList.remove('open');
+}
+
+function criarPaginaPDF(destino, partes, primeira=false) {
+  const page = document.createElement('div');
+  page.className = `pdf-page${primeira ? ' first-page' : ''}`;
+  if (primeira) {
+    page.appendChild(partes.cabecalho.cloneNode(true));
+    page.appendChild(partes.faixa.cloneNode(true));
+  }
+
+  const body = document.createElement('div');
+  body.className = 'pdf-page-body';
+  page.appendChild(body);
+  page.appendChild(partes.rodape.cloneNode(true));
+  page.appendChild(partes.faixaBottom.cloneNode(true));
+  destino.appendChild(page);
+  return body;
+}
+
+function corpoEstourouPDF(body) {
+  return body.scrollHeight > body.clientHeight + 1;
+}
+
+function montarPaginasPDF(d, mount) {
+  const temp = document.createElement('div');
+  temp.innerHTML = buildPropostaHTML(d);
+  const doc = temp.querySelector('.pr-doc');
+  const partes = {
+    cabecalho: doc.querySelector('.pr-cabecalho'),
+    faixa: doc.querySelector('.pr-faixa'),
+    rodape: doc.querySelector('.pr-rodape'),
+    faixaBottom: doc.querySelector('.pr-faixa-bottom')
+  };
+  const blocos = Array.from(doc.querySelector('.pr-body').children);
+  const paginas = document.createElement('div');
+  paginas.className = 'pdf-export';
+  mount.appendChild(paginas);
+
+  let body = criarPaginaPDF(paginas, partes, true);
+  blocos.forEach(bloco => {
+    const clone = bloco.cloneNode(true);
+    body.appendChild(clone);
+
+    if (corpoEstourouPDF(body)) {
+      body.removeChild(clone);
+      body = criarPaginaPDF(paginas, partes, false);
+      body.appendChild(clone);
+    }
+  });
+
+  return paginas;
+}
+
+async function exportarPDF() {
+  const d = coletarDados();
+  const render = document.getElementById('proposta-render');
+  render.innerHTML = '';
+  render.classList.add('exportando');
+  window.scrollTo(0, 0);
+  montarPaginasPDF(d, render);
+  const paginas = Array.from(render.querySelectorAll('.pdf-page'));
+  const numPDF = d.num||'proposta';
+  const empresaPDF = (d.empresa||'cliente').substring(0,20);
+
+  try {
+    if (typeof html2canvas !== 'function') {
+      throw new Error('html2canvas não carregou. Verifique a conexão com a internet e recarregue a página.');
+    }
+
+    if (document.fonts && document.fonts.ready) await document.fonts.ready;
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+    const jsPDF = window.jspdf?.jsPDF || window.jsPDF;
+    if (!jsPDF) throw new Error('jsPDF não carregou. Verifique a conexão com a internet e recarregue a página.');
+    const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true });
+
+    for (let i = 0; i < paginas.length; i++) {
+      const rect = paginas[i].getBoundingClientRect();
+      const canvas = await html2canvas(document.body, {
+        scale: 2,
+        useCORS: true,
+        logging: false,
+        backgroundColor: '#ffffff',
+        x: rect.left + window.scrollX,
+        y: rect.top + window.scrollY,
+        width: rect.width,
+        height: rect.height,
+        scrollX: window.scrollX,
+        scrollY: window.scrollY,
+        windowWidth: document.documentElement.scrollWidth,
+        windowHeight: document.documentElement.scrollHeight
+      });
+      if (i > 0) pdf.addPage('a4', 'portrait');
+      pdf.addImage(canvas.toDataURL('image/jpeg', 0.98), 'JPEG', 0, 0, 210, 297);
+    }
+
+    pdf.save(`${numPDF.replace(/\s/g,'_')}_${empresaPDF.replace(/\s/g,'_')}.pdf`);
+  } catch (erro) {
+    console.error(erro);
+    alert(`Não foi possível gerar o PDF: ${erro.message}`);
+  } finally {
+    render.classList.remove('exportando');
+    render.innerHTML = '';
+  }
+  return;
+
+  const proposta = buildPropostaHTML(d);
+  const estilos = document.querySelector('style').textContent;
+  const win = window.open('', '_blank');
+
+  if (!win) {
+    alert('O navegador bloqueou a janela de impressão. Libere pop-ups para este arquivo e tente novamente.');
+    return;
+  }
+
+  win.document.open();
+  win.document.write(`<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>PDF - ${esc(d.num||'proposta')}</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+${estilos}
+
+@page {
+  size: A4;
+  margin: 10mm 0 28mm;
+}
+
+@page:first {
+  margin-top: 0;
+}
+
+html,
+body {
+  background: #fff !important;
+  width: 210mm !important;
+  min-height: 297mm !important;
+  overflow: visible !important;
+}
+
+body {
+  padding: 0 !important;
+  margin: 0 !important;
+}
+
+.pr-doc {
+  width: 210mm !important;
+  min-height: auto !important;
+  margin: 0 !important;
+  box-shadow: none !important;
+}
+
+.pr-rodape {
+  position: fixed !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 4px !important;
+  margin: 0 !important;
+  padding: 12px 32px !important;
+  z-index: 5 !important;
+}
+
+.pr-faixa-bottom {
+  position: fixed !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  margin: 0 !important;
+  z-index: 6 !important;
+}
+
+@media print {
+  html,
+  body {
+    width: 210mm !important;
+    min-height: auto !important;
+  }
+
+  body {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .pr-section-title,
+  .pr-ref-box,
+  .pr-obs,
+  .pr-table,
+  .pr-parcela-row {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
+</style>
+</head>
+<body>${proposta}</body>
+</html>`);
+  win.document.close();
+  win.focus();
+  setTimeout(() => win.print(), 400);
+}
+
+// SALVAR / CARREGAR
+function getSavedList() {
+  try { return JSON.parse(localStorage.getItem('raiz_propostas')||'[]'); } catch(e) { return []; }
+}
+function renderSavedList() {
+  const list = getSavedList();
+  const c = document.getElementById('saved-list');
+  if(!list.length){ c.innerHTML='<span class="empty-msg">Nenhuma proposta salva ainda.</span>'; return; }
+  c.innerHTML='';
+  [...list].reverse().forEach(p=>{
+    const div = document.createElement('div');
+    div.className = 'saved-item';
+    div.innerHTML = `
+      <div>
+        <div style="font-weight:500">${esc(p.num||'Sem número')}</div>
+        <div class="item-meta">${esc(p.empresa||'—')} · ${p.data||''}</div>
+      </div>
+      <button class="del-btn" onclick="deletarProposta('${p._id}',event)">×</button>`;
+    div.addEventListener('click', e=>{ if(e.target.classList.contains('del-btn')) return; carregarProposta(p._id); });
+    c.appendChild(div);
+  });
+}
+function salvarProposta() {
+  const list = getSavedList();
+  const d = coletarDados();
+  d._id = Date.now().toString();
+  list.push(d);
+  localStorage.setItem('raiz_propostas', JSON.stringify(list));
+  renderSavedList();
+  showToast('Proposta salva com sucesso!');
+}
+function carregarProposta(id) {
+  const p = getSavedList().find(x=>x._id===id);
+  if(!p) return;
+  setValor('prc-num', p.num); setValor('prc-data', p.dataISO); setValor('prc-rev', p.rev);
+  setValor('dest-empresa', p.empresa); setValor('dest-cnpj', p.cnpj);
+  setValor('dest-cidade', p.cidade); setValor('dest-contato', p.contato);
+  setValor('assunto', p.assunto); setValor('titulo-servico', p.tituloServico);
+  setValor('desc-servico', p.descServico); setValor('servicos-incluso', p.servicosIncluso);
+  setValor('nao-incluso', p.naoIncluso); setValor('resp-contratante', p.respContratante);
+  setValor('prazo', p.prazo); setValor('num-parcelas', p.numParcelas);
+  setValor('data-primeira', p.dataPrimeira); setValor('obs', p.obs);
+  itens = p.itens || [];
+  renderItens(); gerarParcelas();
+  showToast('Proposta carregada!');
+}
+function deletarProposta(id, e) {
+  e.stopPropagation();
+  if(!confirm('Excluir esta proposta?')) return;
+  localStorage.setItem('raiz_propostas', JSON.stringify(getSavedList().filter(x=>x._id!==id)));
+  renderSavedList();
+}
+function novaProposta() {
+  if(!confirm('Iniciar nova proposta? Dados não salvos serão perdidos.')) return;
+  ['dest-empresa','dest-cnpj','dest-cidade','dest-contato','assunto','titulo-servico',
+   'desc-servico','servicos-incluso','nao-incluso','resp-contratante','prazo','prc-rev','obs'].forEach(id=>setValor(id,''));
+  setValor('prc-num',''); setValor('num-parcelas','5');
+  itens=[]; renderItens(); gerarParcelas();
+}
+
+// HELPERS
+function formatBRL(v){ return (v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}); }
+function esc(s){ const d=document.createElement('div'); d.textContent=s||''; return d.innerHTML; }
+function ordinal(n){ return ['','1ª','2ª','3ª','4ª','5ª','6ª','7ª','8ª','9ª','10ª','11ª','12ª'][n]||n+'ª'; }
+function numExtenso(n){ return ['','uma','duas','três','quatro','cinco','seis','sete','oito','nove','dez','onze','doze'][n]||n; }
+function showToast(msg){
+  let t=document.getElementById('_toast');
+  if(!t){t=document.createElement('div');t.id='_toast';t.style.cssText='position:fixed;bottom:24px;right:24px;background:#2a5528;color:white;padding:10px 20px;border-radius:8px;font-size:.85rem;z-index:9999;opacity:0;transition:opacity .2s';document.body.appendChild(t);}
+  t.textContent=msg; t.style.opacity=1; setTimeout(()=>t.style.opacity=0,2500);
+}
+</script>
+</body>
+</html>
